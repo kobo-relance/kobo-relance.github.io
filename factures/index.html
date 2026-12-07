@@ -344,7 +344,8 @@ function view(id){
       ${d.note ? `<p class="pn">${esc(d.note)}</p>` : ""}
     </div>
     ${d.t === "fac" && (d.pays || []).length ? `<p class="hl">Paiements</p><div class="box">${d.pays.map(p => `<div class="kv"><span>${fdate(p.d)}</span><b>${fmt(p.m)} F <button class="lxx" onclick="delPay('${d.id}','${p.id}')">×</button></b></div>`).join("")}</div>` : ""}
-    <div class="two one"><button class="pp pw" onclick="sendDoc('${d.id}')">Envoyer sur WhatsApp</button></div>
+    <div class="two one"><button class="pp pw" onclick="sendText('${d.id}')">Envoyer sur WhatsApp</button></div>
+    <p class="vhint">${d.tel ? `WhatsApp s'ouvre sur ${esc(d.cl.split(" ")[0])} avec la facture détaillée.` : "Ajoute le numéro WhatsApp du client (Modifier) pour ouvrir directement sa discussion."} <button class="lk" style="display:inline;margin:0" onclick="sendDoc('${d.id}')">Envoyer en image</button></p>
     ${d.t === "fac" && rest(d) > 0 ? `<div class="two"><button class="pb" onclick="payDoc('${d.id}')">Ajouter un paiement</button><button class="pb" onclick="payAll('${d.id}')">Tout est payé</button></div>` : ""}
     ${d.t === "dev" ? `<div class="two one"><button class="pb" onclick="toInvoice('${d.id}')">Transformer en facture</button></div>` : ""}
     <div class="lks"><button class="lk" onclick="edit('${d.id}')">Modifier</button><button class="lk" onclick="edit('${d.id}',1)">Dupliquer</button><button class="lk" onclick="saveImg('${d.id}')">Télécharger l'image</button><button class="lk rd" onclick="delDoc('${d.id}')">Supprimer</button></div>`);
@@ -435,6 +436,22 @@ async function sendDoc(id){
   download(blob, file.name);
   toast("Image enregistrée : joins-la dans la discussion");
   if (d.tel) setTimeout(() => window.open("https://wa.me/" + waNum(d.tel) + "?text=" + encodeURIComponent(txt), "_blank"), 700);
+}
+function fullText(d){
+  const L = [`*${S.shop}*`, `${TYPES[d.t]} ${d.n} · ${fdate(d.d)}`, `Client : ${d.cl}`, ""];
+  d.lines.forEach(l => L.push(`• ${l.x || "Article"} : ${num(l.q)} × ${fmt(num(l.p))} = ${fmt(num(l.q) * num(l.p))} F`));
+  if (num(d.remise)) L.push(`• Remise : − ${fmt(d.remise)} F`);
+  L.push("", `*Total : ${fmt(total(d))} F*`);
+  if (d.t === "fac") { L.push(`Payé : ${fmt(paid(d))} F`); L.push(rest(d) > 0 ? `*Reste à payer : ${fmt(rest(d))} F*` : "✅ Payée, merci !"); }
+  if (d.t === "rec") L.push("✅ Payé, merci !");
+  if (S.momo && rest(d) > 0) L.push(`Mobile Money : ${S.momo}`);
+  if (d.note) L.push("", d.note);
+  L.push("", S.note || "Merci pour votre confiance !");
+  return L.join("\n");
+}
+function sendText(id){
+  const d = S.docs.find(x => x.id === id), n = waNum(d.tel);
+  window.open("https://wa.me/" + (n || "") + "?text=" + encodeURIComponent(fullText(d)), "_blank");
 }
 async function saveImg(id){ const d = S.docs.find(x => x.id === id); download(await drawDoc(d), `${TYPES[d.t]}-${d.n}.png`); toast("Image téléchargée"); }
 function download(blob, name){ const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
