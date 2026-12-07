@@ -344,8 +344,8 @@ function view(id){
       ${d.note ? `<p class="pn">${esc(d.note)}</p>` : ""}
     </div>
     ${d.t === "fac" && (d.pays || []).length ? `<p class="hl">Paiements</p><div class="box">${d.pays.map(p => `<div class="kv"><span>${fdate(p.d)}</span><b>${fmt(p.m)} F <button class="lxx" onclick="delPay('${d.id}','${p.id}')">×</button></b></div>`).join("")}</div>` : ""}
-    <div class="two one"><button class="pp pw" onclick="sendText('${d.id}')">Envoyer sur WhatsApp</button></div>
-    <p class="vhint">${d.tel ? `WhatsApp s'ouvre sur ${esc(d.cl.split(" ")[0])} avec la facture détaillée.` : "Ajoute le numéro WhatsApp du client (Modifier) pour ouvrir directement sa discussion."} <button class="lk" style="display:inline;margin:0" onclick="sendDoc('${d.id}')">Envoyer en image</button></p>
+    <div class="two one"><button class="pp pw" onclick="sendDoc('${d.id}')">Envoyer sur WhatsApp</button></div>
+    <p class="vhint">Choisis <b>WhatsApp</b> puis le contact : la facture part en image avec le message. <button class="lk" style="display:inline;margin:0" onclick="sendText('${d.id}')">Envoyer sans image</button></p>
     ${d.t === "fac" && rest(d) > 0 ? `<div class="two"><button class="pb" onclick="payDoc('${d.id}')">Ajouter un paiement</button><button class="pb" onclick="payAll('${d.id}')">Tout est payé</button></div>` : ""}
     ${d.t === "dev" ? `<div class="two one"><button class="pb" onclick="toInvoice('${d.id}')">Transformer en facture</button></div>` : ""}
     <div class="lks"><button class="lk" onclick="edit('${d.id}')">Modifier</button><button class="lk" onclick="edit('${d.id}',1)">Dupliquer</button><button class="lk" onclick="saveImg('${d.id}')">Télécharger l'image</button><button class="lk rd" onclick="delDoc('${d.id}')">Supprimer</button></div>`);
@@ -430,7 +430,7 @@ async function sendDoc(id){
   const file = new File([blob], `${TYPES[d.t]}-${d.n}.png`, { type: "image/png" });
   const txt = docText(d);
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: txt }); toast("Choisis WhatsApp puis " + d.cl.split(" ")[0]); return; }
+    try { await navigator.share({ files: [file], text: txt }); return; }
     catch(e){ if (e && e.name === "AbortError") return; }
   }
   download(blob, file.name);
