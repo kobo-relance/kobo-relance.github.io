@@ -123,6 +123,7 @@ input::placeholder,textarea::placeholder{color:var(--mu);opacity:.55;font-weight
 .gate .box{text-align:left;margin-top:26px}
 .foot{color:var(--mu);font-size:13px;margin-top:18px}
 .foot a{color:var(--ink);font-weight:600}
+.vhint{font-size:13px;line-height:1.45;color:var(--mu);text-align:center;margin:12px 6px 0}.vhint b{color:var(--ink);font-weight:600}.two.wide{grid-template-columns:1fr 1.7fr}.two.wide .pw{white-space:nowrap}.lks{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -273,7 +274,7 @@ function activate(){
 
 /* ---------- Panneaux ---------- */
 function sheet(html){ $("sh").innerHTML = `<div class="grab"></div>` + html; $("ov").classList.add("on"); $("sh").classList.add("on"); }
-function closeSheet(){ if (typeof vnReset === "function" && (VN.rec || VN.blob)) vnReset(); $("ov").classList.remove("on"); $("sh").classList.remove("on"); }
+function closeSheet(){ if (typeof vnReset === "function" && (VN.rec || VN.blob)) vnReset(); if (typeof VN !== "undefined") VN.open = false; $("ov").classList.remove("on"); $("sh").classList.remove("on"); }
 $("ov").addEventListener("click", closeSheet);
 const num = v => Number(String(v).replace(/[^\d]/g, ""));
 
@@ -363,7 +364,7 @@ function fill(t, c){
     .replace(/\[boutique\]/g, S.shop || "moi")
     .replace(/\[momo\]/g, S.momo ? " Tu peux envoyer par Mobile Money au " + S.momo + "." : "");
 }
-function remind(cid){ pick = { l: Math.max(level(cid), 0), i: 0 }; drawRemind(cid); }
+function remind(cid){ VN.open = false; pick = { l: Math.max(level(cid), 0), i: 0 }; drawRemind(cid); }
 function drawRemind(cid){
   const c = S.clients.find(x => x.id === cid), rec = Math.max(level(cid), 0);
   sheet(`<p class="st">Relancer ${esc(c.nom.split(" ")[0])}</p><p class="ss">Ton recommandé : ${["doux","clair","ferme","dernier rappel"][rec]}</p>
@@ -371,13 +372,13 @@ function drawRemind(cid){
     <div class="box" style="padding:2px 14px">${TPL[pick.l].map((t,i) => `<button class="tpl ${pick.i===i?"on":""}" onclick="pick.i=${i};drawRemind('${cid}')">${esc(fill(t,c))}</button>`).join("")}</div>
     <textarea id="msg" class="msg">${esc(fill(TPL[pick.l][pick.i], c))}</textarea>
     ${c.tel ? "" : `<div class="box"><div class="kv"><span>WhatsApp</span><input id="rt" inputmode="tel" placeholder="01 96 00 00 00"></div></div>`}
-    <p class="hl">Note vocale (facultatif)</p>
-    <div class="box vn" id="vnbox">${vnView(cid)}</div>
-    <div class="two"><button class="pb" onclick="vnReset();openClient('${cid}')">Retour</button><button class="pp pw" onclick="${VN.blob ? `sendVoice('${cid}')` : `sendWa('${cid}')`}">${VN.blob ? "Envoyer la note" : "Ouvrir WhatsApp"}</button></div>
-    ${VN.blob ? `<button class="lk" onclick="sendWa('${cid}')">Envoyer seulement le texte</button>` : ""}`);
+    ${VN.blob || VN.rec || VN.open ? `<p class="hl">Note préparée dans Kobo</p><div class="box vn" id="vnbox">${vnView(cid)}</div>` : ""}
+    <div class="two wide"><button class="pb" onclick="vnReset();VN.open=false;openClient('${cid}')">Retour</button>${VN.blob ? `<button class="pp pw" onclick="sendVoice('${cid}')">Envoyer la note</button>` : `<button class="pp pw" onclick="voiceWa('${cid}')"><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-4px;margin-right:6px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Relancer avec ma voix</button>`}</div>
+    ${VN.blob ? "" : `<p class="vhint">WhatsApp s'ouvre sur ${esc(c.nom.split(" ")[0])} avec le message. Envoie-le, puis <b>maintiens le micro 🎙️</b> et parle : ta note part en vraie note vocale.</p>`}
+    <div class="lks">${VN.blob ? `<button class="lk" onclick="sendWa('${cid}')">Envoyer seulement le texte</button>` : `<button class="lk" onclick="sendWa('${cid}')">Texte seul</button>${VN.open ? "" : `<button class="lk" onclick="VN.open=true;drawRemindKeep('${cid}')">Préparer ma note dans Kobo</button>`}`}</div>`);
 }
 /* ---------- Note vocale ---------- */
-const VN = { rec: null, chunks: [], blob: null, url: "", t0: 0, timer: null, mime: "", stream: null };
+const VN = { open: false, rec: null, chunks: [], blob: null, url: "", t0: 0, timer: null, mime: "", stream: null };
 function vnMime(){
   const c = ["audio/mp4", "audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
   if (!window.MediaRecorder) return "";
@@ -433,6 +434,15 @@ async function sendVoice(cid){
   const a = document.createElement("a"); a.href = VN.url; a.download = name; a.click();
   toast("Note enregistrée dans tes fichiers : joins-la dans la discussion");
   setTimeout(() => window.open("https://wa.me/" + waNum(c.tel) + "?text=" + encodeURIComponent(txt), "_blank"), 700);
+}
+function voiceWa(cid){
+  const c = S.clients.find(x => x.id === cid);
+  if (!c.tel && $("rt")) { c.tel = $("rt").value.trim(); }
+  if (!c.tel) return toast("Ajoute le numéro WhatsApp du client");
+  try { localStorage.setItem("kobo_vh", "1"); } catch(e){}
+  c.relance = today(); save();
+  window.open("https://wa.me/" + waNum(c.tel) + "?text=" + encodeURIComponent($("msg").value), "_blank");
+  toast("Envoie le message, puis maintiens 🎙️ pour ta voix");
 }
 function sendWa(cid){
   const c = S.clients.find(x => x.id === cid);
