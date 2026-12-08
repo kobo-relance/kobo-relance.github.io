@@ -168,6 +168,40 @@ const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fdate = d => d ? new Date(d + "T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}) : "";
 const $ = id => document.getElementById(id);
+
+/* ---------- Mesure anonyme (compteurs, aucune donnée personnelle) ---------- */
+const KM = (() => {
+  const NS = "kobo-m7q2", APP = "factures";
+  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","fbref","igref","ttref","direct","autre"];
+  let src = "direct";
+  try {
+    const saved = localStorage.getItem("kobo_src");
+    const p = (new URLSearchParams(location.search).get("s") || "").toLowerCase();
+    if (saved) src = saved;
+    else {
+      const r = document.referrer || "";
+      src = p ? (OK.indexOf(p) >= 0 ? p : "autre")
+        : /facebook\.com|fb\.com|fb\.me/.test(r) ? "fbref"
+        : /instagram\.com/.test(r) ? "igref"
+        : /tiktok\.com/.test(r) ? "ttref"
+        : /chariow/.test(r) ? "chariow" : "direct";
+      localStorage.setItem("kobo_src", src);
+    }
+  } catch(e){}
+  const live = location.hostname === "kobo-relance.github.io" && !navigator.webdriver;
+  function ev(name){
+    try {
+      const f = "kobo_ev_" + APP + "_" + name;
+      if (localStorage.getItem(f)) return;
+      localStorage.setItem(f, "1");
+    } catch(e){ return; }
+    if (!live) return;
+    [src, "all"].forEach(k => { try { fetch("https://abacus.jasoncameron.dev/hit/" + NS + "/" + APP + "." + name + "." + k, { mode: "cors", keepalive: true }).catch(() => {}); } catch(e){} });
+  }
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href*='mychariow']"); if (a) ev("clic_code"); }, true);
+  return { ev, src };
+})();
+KM.ev("visite");
 const num = v => Number(String(v == null ? "" : v).replace(/[^\d]/g, "")) || 0;
 
 /* ---------- Code d'activation (KOBF-XXXX-XXX) ---------- */
@@ -266,8 +300,9 @@ function gate(){
 const BUY = "https://jkgtuthc.mychariow.shop/prd_h42rnk59", TRIAL_MAX = 3;
 const isTrial = () => S.act === "ESSAI";
 const realDocs = () => S.docs.filter(d => !d.demo).length;
-function trial(){ S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Ma boutique"; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); render(); toast("Essai gratuit : 3 documents offerts"); }
+function trial(){ S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Ma boutique"; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); KM.ev("essai"); render(); toast("Essai gratuit : 3 documents offerts"); }
 function upsell(why){
+  KM.ev(why ? "limite" : "ouvre_deblocage");
   sheet(`<p class="st">Débloque Kobo Factures</p>
     <p class="ss">${why || "L'essai gratuit permet de faire " + TRIAL_MAX + " documents."} Avec ton code, c'est illimité, pour toujours.</p>
     <div class="box"><div class="kv"><span>Code</span><input id="u1" placeholder="KOBF-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div></div>
@@ -275,12 +310,12 @@ function upsell(why){
     <div class="two one"><a class="pp pw" style="display:grid;place-items:center;text-decoration:none" href="${BUY}" target="_blank">Obtenir mon code · 2 500 F</a></div>
     <p class="foot">Paiement Mobile Money, code reçu tout de suite.</p>`);
 }
-function unlock(){ const code = $("u1").value.trim().toUpperCase(); if (!validCode(code)) return toast("Code d'activation invalide"); S.act = code; save(); closeSheet(); render(); toast("Kobo Factures débloqué 🎉"); }
+function unlock(){ const code = $("u1").value.trim().toUpperCase(); if (!validCode(code)) return toast("Code d'activation invalide"); S.act = code; save(); KM.ev("code_active"); closeSheet(); render(); toast("Kobo Factures débloqué 🎉"); }
 function activate(){
   const shop = $("g1").value.trim(), code = $("g3").value.trim().toUpperCase();
   if (!shop) return toast("Écris ton nom ou celui de ta boutique");
   if (!validCode(code)) return toast("Code d'activation invalide");
-  S.act = code; S.shop = shop; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); render(); toast("Bienvenue " + shop);
+  S.act = code; S.shop = shop; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); KM.ev("code_active"); render(); toast("Bienvenue " + shop);
 }
 
 /* ---------- Panneaux ---------- */
@@ -343,9 +378,16 @@ function saveDoc(){
     D.id = uid(); D.n = PFX[D.t] + "-" + String(S.seq[D.t]).padStart(4, "0");
     D.pays = [];
     if (D.t === "fac" && D.acompte) D.pays.push({ id: uid(), d: D.d, m: Math.min(D.acompte, total(D)) });
-    delete D.acompte; S.docs.push(D);
+    delete D.acompte; S.docs.push(D); KM.ev("document1");
   } else { delete D.acompte; const i = S.docs.findIndex(x => x.id === D.id); S.docs[i] = D; }
   save(); render(); view(D.id); toast("Enregistré");
+}
+
+function toDettes(id){
+  const d = S.docs.find(x => x.id === id); if (!d) return;
+  try { localStorage.setItem("kobo_handoff", JSON.stringify({ cl: d.cl, tel: d.tel || "", m: rest(d), d: d.d, n: d.n })); } catch(e){ return toast("Mémoire pleine"); }
+  KM.ev("vers_dettes");
+  location.href = "../?s=factures";
 }
 
 /* ---------- Fiche document ---------- */
@@ -365,6 +407,7 @@ function view(id){
     <p class="vhint">Choisis <b>WhatsApp</b> puis le contact : la facture part en image avec le message. <button class="lk" style="display:inline;margin:0" onclick="sendText('${d.id}')">Envoyer sans image</button></p>
     ${d.t === "fac" && rest(d) > 0 ? `<div class="two"><button class="pb" onclick="payDoc('${d.id}')">Ajouter un paiement</button><button class="pb" onclick="payAll('${d.id}')">Tout est payé</button></div>` : ""}
     ${d.t === "dev" ? `<div class="two one"><button class="pb" onclick="toInvoice('${d.id}')">Transformer en facture</button></div>` : ""}
+    ${d.t === "fac" && rest(d) > 0 ? `<div class="two one"><button class="pb" onclick="toDettes('${d.id}')">Suivre cette dette dans Kobo Dettes ›</button></div><p class="vhint">Kobo Dettes te rappelle qui doit combien et écrit le message de relance.</p>` : ""}
     <div class="lks"><button class="lk" onclick="edit('${d.id}')">Modifier</button><button class="lk" onclick="edit('${d.id}',1)">Dupliquer</button><button class="lk" onclick="saveImg('${d.id}')">Télécharger l'image</button><button class="lk rd" onclick="delDoc('${d.id}')">Supprimer</button></div>`);
 }
 function payDoc(id){
