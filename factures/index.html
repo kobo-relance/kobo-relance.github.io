@@ -144,6 +144,7 @@ input::placeholder,textarea::placeholder{color:var(--mu);opacity:.55;font-weight
 .pt{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 6px}.pt b{font-size:24px;letter-spacing:-.6px}
 .pn{color:var(--mu);font-size:13px;margin:8px 0 0}
 .lks .lk{margin-top:14px}
+.trialbar{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:var(--soft);color:var(--ink);border-radius:14px;padding:11px 14px;margin:6px 0 2px;font:inherit;font-size:13.5px;cursor:pointer}.trialbar span{color:var(--mu)}.trialbar b{font-weight:600}
 </style>
 </head>
 <body>
@@ -227,6 +228,7 @@ function render(){
     <div class="tr"><button class="ic" aria-label="Thème" onclick="cycleTheme()">${ICO[S.theme||"auto"]}</button>
     <button class="ic" aria-label="Réglages" onclick="settings()">${ICO.gear}</button>
     <button class="plus" aria-label="Nouvelle facture" onclick="edit()">+</button></div></div>
+  ${isTrial() ? `<button class="trialbar" onclick="upsell()"><span>Essai gratuit · ${realDocs()}/${TRIAL_MAX} documents</span><b>Débloquer ›</b></button>` : ""}
   <div class="hero">
     <div class="cap">Facturé ce mois</div>
     <div class="big">${fmt(fact)}<small>F</small></div>
@@ -252,17 +254,31 @@ function gate(){
     <h1>Kobo Factures</h1>
     <p class="ss">Tes factures et reçus propres en 30 secondes.<br>Envoyés sur WhatsApp, en image.</p>
     <div class="box">
-      <div class="kv"><span>Boutique</span><input id="g1" placeholder="Boutique Mama Rose"></div>
+      <div class="kv"><span>Nom</span><input id="g1" placeholder="Ta boutique ou ton nom"></div>
       <div class="kv"><span>Téléphone</span><input id="g2" inputmode="tel" placeholder="01 97 00 00 00"></div>
       <div class="kv"><span>Code</span><input id="g3" placeholder="KOBF-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div>
     </div>
     <div class="two one"><button class="pp" onclick="activate()">Commencer</button></div>
-    <p class="foot">Pas encore de code ? <a href="https://jkgtuthc.mychariow.shop">Obtenir Kobo Factures</a></p>
+    <div class="two one"><button class="pb" onclick="trial()">Essayer gratuitement, sans code</button></div>
+    <p class="foot">L'essai gratuit permet de faire 3 documents. <a href="${BUY}">Obtenir mon code</a></p>
   </div>`;
 }
+const BUY = "https://jkgtuthc.mychariow.shop/prd_h42rnk59", TRIAL_MAX = 3;
+const isTrial = () => S.act === "ESSAI";
+const realDocs = () => S.docs.filter(d => !d.demo).length;
+function trial(){ S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Ma boutique"; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); render(); toast("Essai gratuit : 3 documents offerts"); }
+function upsell(why){
+  sheet(`<p class="st">Débloque Kobo Factures</p>
+    <p class="ss">${why || "L'essai gratuit permet de faire " + TRIAL_MAX + " documents."} Avec ton code, c'est illimité, pour toujours.</p>
+    <div class="box"><div class="kv"><span>Code</span><input id="u1" placeholder="KOBF-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div></div>
+    <div class="two"><button class="pb" onclick="closeSheet()">Plus tard</button><button class="pp" onclick="unlock()">Débloquer</button></div>
+    <div class="two one"><a class="pp pw" style="display:grid;place-items:center;text-decoration:none" href="${BUY}" target="_blank">Obtenir mon code · 2 500 F</a></div>
+    <p class="foot">Paiement Mobile Money, code reçu tout de suite.</p>`);
+}
+function unlock(){ const code = $("u1").value.trim().toUpperCase(); if (!validCode(code)) return toast("Code d'activation invalide"); S.act = code; save(); closeSheet(); render(); toast("Kobo Factures débloqué 🎉"); }
 function activate(){
   const shop = $("g1").value.trim(), code = $("g3").value.trim().toUpperCase();
-  if (!shop) return toast("Écris le nom de ta boutique");
+  if (!shop) return toast("Écris ton nom ou celui de ta boutique");
   if (!validCode(code)) return toast("Code d'activation invalide");
   S.act = code; S.shop = shop; S.tel = $("g2").value.trim(); S.momo = S.tel; save(); render(); toast("Bienvenue " + shop);
 }
@@ -321,6 +337,7 @@ function saveDoc(){
   D.cl = D.cl.trim(); D.lines = D.lines.filter(l => l.x.trim() || num(l.p));
   if (!D.cl) return toast("Écris le nom du client");
   if (!D.lines.length) { D.lines = [{x:"",q:1,p:""}]; return toast("Ajoute au moins un article"); }
+  if (!D.id && isTrial() && realDocs() >= TRIAL_MAX) return upsell("Tu as déjà fait " + TRIAL_MAX + " documents, la limite de l'essai gratuit.");
   if (!D.id) {
     S.seq[D.t] = (S.seq[D.t] || 0) + 1;
     D.id = uid(); D.n = PFX[D.t] + "-" + String(S.seq[D.t]).padStart(4, "0");
