@@ -124,6 +124,7 @@ input::placeholder,textarea::placeholder{color:var(--mu);opacity:.55;font-weight
 .foot{color:var(--mu);font-size:13px;margin-top:18px}
 .foot a{color:var(--ink);font-weight:600}
 .vhint{font-size:13px;line-height:1.45;color:var(--mu);text-align:center;margin:12px 6px 0}.vhint b{color:var(--ink);font-weight:600}.two.wide{grid-template-columns:1fr 1.7fr}.two.wide .pw{white-space:nowrap}.lks{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.trialbar{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:var(--soft);color:var(--ink);border-radius:14px;padding:11px 14px;margin:6px 0 2px;font:inherit;font-size:13.5px;cursor:pointer}.trialbar span{color:var(--mu)}.trialbar b{font-weight:600}
 </style>
 </head>
 <body>
@@ -230,6 +231,7 @@ function render(){
     <div class="tr"><button class="ic" aria-label="Thème : ${({auto:"auto",light:"clair",dark:"sombre"})[S.theme||"auto"]}" onclick="cycleTheme()">${ICO[S.theme||"auto"]}</button>
     <button class="ic" aria-label="Réglages" onclick="settings()">${ICO.gear}</button>
     <button class="plus" aria-label="Nouvelle dette" onclick="addDebt()">+</button></div></div>
+  ${isTrial() ? `<button class="trialbar" onclick="upsell()"><span>Essai gratuit · ${realClients()}/${TRIAL_MAX} personnes</span><b>Débloquer ›</b></button>` : ""}
   <div class="hero" onclick="briefOpen()" style="cursor:pointer" title="Voir le résumé">
     <div class="cap">À récupérer</div>
     <div class="big">${fmt(total)}<small>F</small></div>
@@ -256,17 +258,38 @@ function gate(){
     <h1>Kobo</h1>
     <p class="ss">Qui te doit combien, depuis quand.<br>Et le message pour relancer, déjà écrit.</p>
     <div class="box">
-      <div class="kv"><span>Boutique</span><input id="g1" placeholder="Boutique Mama Rose"></div>
+      <div class="kv"><span>Ton nom</span><input id="g1" placeholder="Ou le nom de ta boutique"></div>
       <div class="kv"><span>Mobile Money</span><input id="g2" inputmode="tel" placeholder="Facultatif"></div>
       <div class="kv"><span>Code</span><input id="g3" placeholder="KOBO-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div>
     </div>
     <div class="two one"><button class="pp" onclick="activate()">Commencer</button></div>
-    <p class="foot">Pas encore de code ? <a href="https://jkgtuthc.mychariow.shop">Obtenir Kobo</a></p>
+    <div class="two one"><button class="pb" onclick="trial()">Essayer gratuitement, sans code</button></div>
+    <p class="foot">L'essai gratuit permet de suivre 3 personnes. <a href="${BUY}">Obtenir mon code</a></p>
   </div>`;
+}
+const BUY = "https://jkgtuthc.mychariow.shop/prd_3bfnn3uf", TRIAL_MAX = 3;
+const isTrial = () => S.act === "ESSAI";
+const realClients = () => S.clients.filter(c => !c.demo).length;
+function trial(){
+  S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Mon cahier"; S.momo = $("g2").value.trim(); save(); render();
+  toast("Essai gratuit : suis jusqu'à 3 personnes");
+}
+function upsell(why){
+  sheet(`<p class="st">Débloque Kobo</p>
+    <p class="ss">${why || "L'essai gratuit permet de suivre " + TRIAL_MAX + " personnes."} Avec ton code, c'est illimité, pour toujours.</p>
+    <div class="box"><div class="kv"><span>Code</span><input id="u1" placeholder="KOBO-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div></div>
+    <div class="two"><button class="pb" onclick="closeSheet()">Plus tard</button><button class="pp" onclick="unlock()">Débloquer</button></div>
+    <div class="two one"><a class="pp pw" style="display:grid;place-items:center;text-decoration:none" href="${BUY}" target="_blank">Obtenir mon code · 2 500 F</a></div>
+    <p class="foot">Paiement Mobile Money, code reçu tout de suite. Tes données restent sur ton téléphone.</p>`);
+}
+function unlock(){
+  const code = $("u1").value.trim().toUpperCase();
+  if (!validCode(code)) return toast("Code d'activation invalide");
+  S.act = code; save(); closeSheet(); render(); toast("Kobo débloqué 🎉");
 }
 function activate(){
   const shop = $("g1").value.trim(), code = $("g3").value.trim().toUpperCase();
-  if (!shop) return toast("Écris le nom de ta boutique");
+  if (!shop) return toast("Écris ton nom ou celui de ta boutique");
   if (!validCode(code)) return toast("Code d'activation invalide");
   S.act = code; S.shop = shop; S.momo = $("g2").value.trim(); save(); render();
   toast("Bienvenue " + shop);
@@ -297,6 +320,7 @@ function saveDebt(cid){
   if (!cid){
     const nom = $("d1").value.trim(); if (!nom) return toast("Indique le nom du client");
     let c = S.clients.find(x => x.nom.toLowerCase() === nom.toLowerCase());
+    if (!c && isTrial() && realClients() >= TRIAL_MAX) return upsell("Tu suis déjà " + TRIAL_MAX + " personnes, la limite de l'essai gratuit.");
     if (!c){ c = { id: uid(), nom, tel: $("d2").value.trim() }; S.clients.push(c); }
     else if ($("d2").value.trim()) c.tel = $("d2").value.trim();
     cid = c.id;
@@ -454,7 +478,8 @@ function sendWa(cid){
 /* ---------- Réglages et sauvegarde ---------- */
 function settings(){
   sheet(`<p class="st">Réglages</p>
-    <div class="box"><div class="kv"><span>Boutique</span><input id="s1" value="${esc(S.shop)}"></div>
+    ${isTrial() ? `<button class="trialbar" style="margin:14px 0 0" onclick="upsell()"><span>Essai gratuit · ${realClients()}/${TRIAL_MAX} personnes</span><b>Débloquer ›</b></button>` : ""}
+    <div class="box"><div class="kv"><span>Nom</span><input id="s1" value="${esc(S.shop)}"></div>
     <div class="kv"><span>Mobile Money</span><input id="s2" inputmode="tel" value="${esc(S.momo)}" placeholder="Ajouté aux messages"></div></div>
     <p class="hl">Affichage</p>
     <div class="seg">${[["auto","Auto"],["light","Clair"],["dark","Sombre"]].map(([k,n]) => `<button class="${(S.theme||"auto")===k?"on":""}" onclick="setTheme('${k}');settings()">${n}</button>`).join("")}</div>
