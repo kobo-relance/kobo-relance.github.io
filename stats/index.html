@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Kobo · chiffres</title>
+<style>
+:root{--ink:#15151c;--mu:#8b8d98;--ln:#ececf0;--soft:#f6f6f8;--gr:#21a65a;--rd:#e5484d}
+@media (prefers-color-scheme:dark){:root{--ink:#f2f2f5;--mu:#8e909c;--ln:#2a2a31;--soft:#1d1d23}body{background:#101014}}
+body{margin:0;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.5px}
+.mu{color:var(--mu);font-size:13px}
+h2{font-size:17px;margin:28px 0 8px}
+table{width:100%;border-collapse:collapse}
+td{padding:9px 2px;border-top:1px solid var(--ln)}
+td.n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;width:70px}
+td.p{text-align:right;color:var(--mu);font-size:13px;width:60px}
+button{font:inherit;border:0;background:var(--soft);color:var(--ink);border-radius:20px;padding:9px 14px;font-weight:600;cursor:pointer;margin-top:10px}
+.src{margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Kobo · chiffres</h1>
+<div class="mu" id="st">Chargement…</div>
+<div id="out"></div>
+<p class="mu">Un appareil compte une seule fois par étape. Aucun nom ni numéro n'est envoyé : seulement des compteurs. Les visites de test (hors kobo-relance.github.io) ne comptent pas.</p>
+</main>
+<script>
+"use strict";
+const NS = "kobo-m7q2", API = "https://abacus.jasoncameron.dev/get/" + NS + "/";
+const LBL = { visite:"Ont ouvert l'app", essai:"Ont lancé l'essai", personne1:"Ont ajouté une 1re personne", document1:"Ont fait un 1er document", tontine1:"Ont créé une tontine", cotisation1:"Ont noté une cotisation", relance1:"Ont envoyé une relance", annonce1:"Ont annoncé au groupe", limite:"Ont atteint la limite gratuite", ouvre_deblocage:"Ont ouvert « Débloquer »", clic_code:"Ont cliqué « Obtenir mon code »", code_active:"Ont activé un code", vers_dettes:"Sont passés vers Kobo Dettes", recu_autre_app:"Venus d'une autre app Kobo" };
+const APPS = {
+  dettes: ["visite","essai","personne1","limite","ouvre_deblocage","clic_code","code_active","recu_autre_app"],
+  factures: ["visite","essai","document1","limite","ouvre_deblocage","clic_code","code_active","vers_dettes"],
+  tontine: ["visite","essai","tontine1","cotisation1","relance1","annonce1","limite","ouvre_deblocage","clic_code","code_active","vers_dettes"]
+};
+const NAME = { dettes:"Kobo Dettes", factures:"Kobo Factures", tontine:"Kobo Tontine" };
+const SRC = { fb:"Facebook (lien marqué)", ig:"Instagram (lien marqué)", tt:"TikTok (lien marqué)", wa:"WhatsApp", grp:"Groupes", chariow:"Boutique Chariow", factures:"Depuis Factures", dettes:"Depuis Dettes", tontine:"Depuis Tontine", fbref:"Facebook (sans marque)", igref:"Instagram (sans marque)", ttref:"TikTok (sans marque)", direct:"Direct / inconnu", autre:"Autre" };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function get(k){ for (let a = 0; a < 3; a++) { try { const r = await fetch(API + k); if (r.status === 404) return 0; if (r.status === 429) { await wait(5000); continue; } const j = await r.json(); return j.value || 0; } catch(e){ await wait(1000); } } return null; }
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
+async function run(){
+  let html = "";
+  for (const [app, evs] of Object.entries(APPS)) {
+    const v = [];
+    for (const e of evs) { v.push(await get(app + "." + e + ".all")); await wait(380); }
+    const base = v[0] || 0;
+    html += `<h2>${NAME[app]}</h2><table>` + evs.map((e, i) => `<tr><td>${LBL[e]}</td><td class="n">${v[i] == null ? "?" : v[i]}</td><td class="p">${i && base && v[i] != null ? Math.round(v[i] / base * 100) + " %" : ""}</td></tr>`).join("") + `</table><button onclick="bySource('${app}',this)">Voir par source</button><div class="src" id="src-${app}"></div>`;
+    document.getElementById("out").innerHTML = html;
+  }
+  document.getElementById("st").textContent = "Mis à jour le " + new Date().toLocaleString("fr-FR");
+}
+async function bySource(app, btn){
+  btn.disabled = true; btn.textContent = "Chargement…";
+  const evs = ["visite","essai","clic_code"], rows = [];
+  for (const s of Object.keys(SRC)) {
+    const v = [];
+    for (const e of evs) { v.push(await get(app + "." + e + "." + s)); await wait(380); }
+    if (v.some(x => x)) rows.push([s, v]);
+  }
+  document.getElementById("src-" + app).innerHTML = rows.length ? `<table><tr><td class="mu">Source</td><td class="n mu">Ouvert</td><td class="n mu">Essai</td><td class="n mu">Clic code</td></tr>` + rows.map(([s, v]) => `<tr><td>${esc(SRC[s])}</td>${v.map(x => `<td class="n">${x == null ? "?" : x}</td>`).join("")}</tr>`).join("") + `</table>` : `<p class="mu">Rien pour l'instant.</p>`;
+  btn.remove();
+}
+run();
+</script>
+</body>
+</html>
