@@ -171,6 +171,40 @@ const fdate = d => d ? new Date(d + "T12:00:00").toLocaleDateString("fr-FR",{day
 const days = d => Math.max(0, Math.floor((Date.now() - new Date(d + "T12:00:00")) / 864e5));
 const $ = id => document.getElementById(id);
 
+/* ---------- Mesure anonyme (compteurs, aucune donnée personnelle) ---------- */
+const KM = (() => {
+  const NS = "kobo-m7q2", APP = "dettes";
+  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","fbref","igref","ttref","direct","autre"];
+  let src = "direct";
+  try {
+    const saved = localStorage.getItem("kobo_src");
+    const p = (new URLSearchParams(location.search).get("s") || "").toLowerCase();
+    if (saved) src = saved;
+    else {
+      const r = document.referrer || "";
+      src = p ? (OK.indexOf(p) >= 0 ? p : "autre")
+        : /facebook\.com|fb\.com|fb\.me/.test(r) ? "fbref"
+        : /instagram\.com/.test(r) ? "igref"
+        : /tiktok\.com/.test(r) ? "ttref"
+        : /chariow/.test(r) ? "chariow" : "direct";
+      localStorage.setItem("kobo_src", src);
+    }
+  } catch(e){}
+  const live = location.hostname === "kobo-relance.github.io" && !navigator.webdriver;
+  function ev(name){
+    try {
+      const f = "kobo_ev_" + APP + "_" + name;
+      if (localStorage.getItem(f)) return;
+      localStorage.setItem(f, "1");
+    } catch(e){ return; }
+    if (!live) return;
+    [src, "all"].forEach(k => { try { fetch("https://abacus.jasoncameron.dev/hit/" + NS + "/" + APP + "." + name + "." + k, { mode: "cors", keepalive: true }).catch(() => {}); } catch(e){} });
+  }
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href*='mychariow']"); if (a) ev("clic_code"); }, true);
+  return { ev, src };
+})();
+KM.ev("visite");
+
 /* ---------- Code d'activation ---------- */
 function chk(s){ let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 46656; return h.toString(36).toUpperCase().padStart(3,"0"); }
 function validCode(c){ c = String(c||"").toUpperCase().replace(/\s/g,""); const m = c.match(/^KOBO-([A-Z0-9]{4})-([A-Z0-9]{3})$/); return !!m && chk("KB" + m[1]) === m[2]; }
@@ -271,10 +305,12 @@ const BUY = "https://jkgtuthc.mychariow.shop/prd_3bfnn3uf", TRIAL_MAX = 3;
 const isTrial = () => S.act === "ESSAI";
 const realClients = () => S.clients.filter(c => !c.demo).length;
 function trial(){
-  S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Mon cahier"; S.momo = $("g2").value.trim(); save(); render();
+  S.act = "ESSAI"; S.shop = $("g1").value.trim() || "Mon cahier"; S.momo = $("g2").value.trim(); save(); KM.ev("essai"); render();
   toast("Essai gratuit : suis jusqu'à 3 personnes");
+  takeHandoff();
 }
 function upsell(why){
+  KM.ev(why ? "limite" : "ouvre_deblocage");
   sheet(`<p class="st">Débloque Kobo</p>
     <p class="ss">${why || "L'essai gratuit permet de suivre " + TRIAL_MAX + " personnes."} Avec ton code, c'est illimité, pour toujours.</p>
     <div class="box"><div class="kv"><span>Code</span><input id="u1" placeholder="KOBO-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div></div>
@@ -285,14 +321,15 @@ function upsell(why){
 function unlock(){
   const code = $("u1").value.trim().toUpperCase();
   if (!validCode(code)) return toast("Code d'activation invalide");
-  S.act = code; save(); closeSheet(); render(); toast("Kobo débloqué 🎉");
+  S.act = code; save(); KM.ev("code_active"); closeSheet(); render(); toast("Kobo débloqué 🎉");
 }
 function activate(){
   const shop = $("g1").value.trim(), code = $("g3").value.trim().toUpperCase();
   if (!shop) return toast("Écris ton nom ou celui de ta boutique");
   if (!validCode(code)) return toast("Code d'activation invalide");
-  S.act = code; S.shop = shop; S.momo = $("g2").value.trim(); save(); render();
+  S.act = code; S.shop = shop; S.momo = $("g2").value.trim(); save(); KM.ev("code_active"); render();
   toast("Bienvenue " + shop);
+  takeHandoff();
 }
 
 /* ---------- Panneaux ---------- */
@@ -321,7 +358,7 @@ function saveDebt(cid){
     const nom = $("d1").value.trim(); if (!nom) return toast("Indique le nom du client");
     let c = S.clients.find(x => x.nom.toLowerCase() === nom.toLowerCase());
     if (!c && isTrial() && realClients() >= TRIAL_MAX) return upsell("Tu suis déjà " + TRIAL_MAX + " personnes, la limite de l'essai gratuit.");
-    if (!c){ c = { id: uid(), nom, tel: $("d2").value.trim() }; S.clients.push(c); }
+    if (!c){ c = { id: uid(), nom, tel: $("d2").value.trim() }; S.clients.push(c); KM.ev("personne1"); }
     else if ($("d2").value.trim()) c.tel = $("d2").value.trim();
     cid = c.id;
   }
@@ -514,6 +551,17 @@ function shareList(){
   if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(txt); toast("Liste copiée"); }
 }
 
+/* ---------- Facture impayée reçue de Kobo Factures ---------- */
+function takeHandoff(){
+  let h = null; try { h = JSON.parse(localStorage.getItem("kobo_handoff")); } catch(e){}
+  if (!h || !S.act) return;
+  try { localStorage.removeItem("kobo_handoff"); } catch(e){}
+  KM.ev("recu_autre_app");
+  addDebt();
+  setTimeout(() => { if (!$("d3")) return; $("d3").value = h.m ? fmt(h.m) : ""; $("d1").value = h.cl || ""; $("d2").value = h.tel || ""; $("d5").value = h.note || (h.n ? "Facture " + h.n : ""); if (h.d) $("d4").value = h.d; }, 60);
+  toast("Facture reprise : vérifie et enregistre");
+}
+
 /* ---------- Exemple ---------- */
 function demo(){
   const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString().slice(0,10); };
@@ -595,7 +643,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("brief")
 let tt; function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2200); }
 applyTheme();
 render();
-maybeBrief();
+if (S.act && localStorage.getItem("kobo_handoff")) setTimeout(takeHandoff, 300); else maybeBrief();
 idleArm();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
