@@ -174,7 +174,7 @@ const $ = id => document.getElementById(id);
 /* ---------- Mesure anonyme (compteurs, aucune donnée personnelle) ---------- */
 const KM = (() => {
   const NS = "kobo-m7q2", APP = "dettes";
-  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","fbref","igref","ttref","direct","autre"];
+  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","maketou","fbref","igref","ttref","direct","autre"];
   let src = "direct";
   try {
     const saved = localStorage.getItem("kobo_src");
@@ -315,7 +315,7 @@ function upsell(why){
     <p class="ss">${why || "L'essai gratuit permet de suivre " + TRIAL_MAX + " personnes."} Avec ton code, c'est illimité, pour toujours.</p>
     <div class="box"><div class="kv"><span>Code</span><input id="u1" placeholder="KOBO-XXXX-XXX" autocapitalize="characters" autocorrect="off"></div></div>
     <div class="two"><button class="pb" onclick="closeSheet()">Plus tard</button><button class="pp" onclick="unlock()">Débloquer</button></div>
-    <div class="two one"><a class="pp pw" style="display:grid;place-items:center;text-decoration:none" href="${BUY}" target="_blank">Obtenir mon code · 2 500 F</a></div>
+    <div class="two one"><a class="pp pw" style="display:grid;place-items:center;text-decoration:none" href="${BUY}" target="_blank">Obtenir mon code · 4 000 F</a></div>
     <p class="foot">Paiement Mobile Money, code reçu tout de suite. Tes données restent sur ton téléphone.</p>`);
 }
 function unlock(){
