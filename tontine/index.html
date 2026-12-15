@@ -190,7 +190,7 @@ const KM = (() => {
     if (!live) return;
     [src, "all"].forEach(k => { try { fetch("https://abacus.jasoncameron.dev/hit/" + NS + "/" + APP + "." + name + "." + k, { mode: "cors", keepalive: true }).catch(() => {}); } catch(e){} });
   }
-  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href*='mychariow']"); if (a) ev("clic_code"); }, true);
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href*='mychariow'],a[href*='maketou']"); if (a) ev("clic_code"); }, true);
   return { ev, src };
 })();
 KM.ev("visite");
@@ -304,7 +304,7 @@ function renderEmpty(){
 }
 
 /* ---------- Activation ---------- */
-const BUY = "https://jkgtuthc.mychariow.shop", TRIAL_MAX = 5;
+const BUY = "https://kobo-pro.mymaketou.shop/products/kobo-tontine-qui-a-cotise-qui-est-en-retard-a-qui-le-tour", TRIAL_MAX = 5;
 const isTrial = () => S.act === "ESSAI";
 function gate(){
   $("app").innerHTML = `<div class="gate">
