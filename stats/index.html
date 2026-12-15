@@ -38,7 +38,7 @@ const APPS = {
   tontine: ["visite","essai","tontine1","cotisation1","relance1","annonce1","limite","ouvre_deblocage","clic_code","code_active","vers_dettes"]
 };
 const NAME = { dettes:"Kobo Dettes", factures:"Kobo Factures", tontine:"Kobo Tontine" };
-const SRC = { fb:"Facebook (lien marqué)", ig:"Instagram (lien marqué)", tt:"TikTok (lien marqué)", wa:"WhatsApp", grp:"Groupes", chariow:"Boutique Chariow", factures:"Depuis Factures", dettes:"Depuis Dettes", tontine:"Depuis Tontine", fbref:"Facebook (sans marque)", igref:"Instagram (sans marque)", ttref:"TikTok (sans marque)", direct:"Direct / inconnu", autre:"Autre" };
+const SRC = { fb:"Facebook (lien marqué)", ig:"Instagram (lien marqué)", tt:"TikTok (lien marqué)", wa:"WhatsApp", grp:"Groupes", chariow:"Boutique Chariow", factures:"Depuis Factures", dettes:"Depuis Dettes", tontine:"Depuis Tontine", maketou:"Boutique Maketou", fbref:"Facebook (sans marque)", igref:"Instagram (sans marque)", ttref:"TikTok (sans marque)", direct:"Direct / inconnu", autre:"Autre" };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function get(k){ for (let a = 0; a < 3; a++) { try { const r = await fetch(API + k); if (r.status === 404) return 0; if (r.status === 429) { await wait(5000); continue; } const j = await r.json(); return j.value || 0; } catch(e){ await wait(1000); } } return null; }
 const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
