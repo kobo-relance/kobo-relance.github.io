@@ -172,7 +172,7 @@ const $ = id => document.getElementById(id);
 /* ---------- Mesure anonyme (compteurs, aucune donnée personnelle) ---------- */
 const KM = (() => {
   const NS = "kobo-m7q2", APP = "factures";
-  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","maketou","fbref","igref","ttref","direct","autre"];
+  const OK = ["fb","ig","tt","wa","grp","chariow","factures","dettes","tontine","maketou","x","fbref","xref","igref","ttref","direct","autre"];
   let src = "direct";
   try {
     const saved = localStorage.getItem("kobo_src");
@@ -184,6 +184,7 @@ const KM = (() => {
         : /facebook\.com|fb\.com|fb\.me/.test(r) ? "fbref"
         : /instagram\.com/.test(r) ? "igref"
         : /tiktok\.com/.test(r) ? "ttref"
+        : /(^|\/\/)(t\.co|x\.com|twitter\.com)/.test(r) ? "xref"
         : /chariow/.test(r) ? "chariow" : "direct";
       localStorage.setItem("kobo_src", src);
     }
